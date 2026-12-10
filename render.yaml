@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: northstar-xau-trading
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TWELVE_DATA_API_KEY
+        sync: false
+      - key: CACHE_TTL_MS
+        value: "30000"
+      - key: POLL_INTERVAL_MS
+        value: "60000"
+      - key: POSITION_SIZE
+        value: "0.01"
+      - key: STARTING_BALANCE
+        value: "1000"
+      - key: MARGIN_LEVERAGE
+        value: "500"
+      - key: XAU_CONTRACT_SIZE
+        value: "100"
+      - key: BTC_CONTRACT_SIZE
+        value: "1"
