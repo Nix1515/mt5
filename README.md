@@ -12,11 +12,14 @@ stored locally in the current browser; no brokerage orders are sent.
 3. Publish `index.html` to a static HTTPS host.
 
 The app starts requesting data for the selected live symbol automatically and
-refreshes it every 15 seconds. The chart uses one-minute candles, shows up to
+waits 8 seconds between successful updates; after a failed request it backs off
+up to 60 seconds before retrying. The chart uses one-minute candles, shows up to
 500 candles (the first request loads history; later requests fetch only the
 latest 10 candles), and supports horizontal drag/swipe and horizontal wheel
 scrolling. Visitors do not enter a key and the interface does not show feed/API
 setup text.
+Local simulated quotes refresh four times per second to keep the interface
+responsive without redrawing the whole screen on every animation frame.
 
 The bot manages only the selected live symbol. It opens or reverses a 0.01-lot
 virtual position when the fetched price changes direction; it cannot react
@@ -34,6 +37,7 @@ These are simulation assumptions, not verified broker specifications.
   does not, a backend proxy is required; a static page cannot bypass CORS.
 - Each browser profile has its own local orders and account. Clearing site data
   removes them, and they are not synchronized across devices or visitors.
-- The bot runs only while the page is open. Refreshing every 15 seconds does
-  not turn the provider's one-minute candles into tick-by-tick data; provider
-  latency, plan limits, and browser connectivity affect update speed.
+- The bot runs only while the page is open. Faster polling does not turn the
+  provider's one-minute candles into tick-by-tick data; provider latency, plan
+  limits, and browser connectivity affect update speed. A faster polling
+  cadence may consume API quota more quickly.

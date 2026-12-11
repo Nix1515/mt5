@@ -366,7 +366,9 @@
 		const canvas = document.querySelector('#price-chart'), ctx = canvas.getContext('2d');
 		const liveCandlesBySymbol = {};
 		const tradingStorageKey = 'northstar-live-virtual-account';
+		const liveRefreshMs = 8000, maxLiveRetryMs = 60000;
 		let liveSyncRunning = false;
+		let liveSyncTimer = null, liveRetryDelay = liveRefreshMs;
 		const tradingState = {
 			startingBalance,
 			balance:startingBalance,
@@ -688,7 +690,10 @@
 			if(!TWELVE_DATA_API_KEY||TWELVE_DATA_API_KEY==='PASTE_YOUR_TWELVE_DATA_API_KEY_HERE')return;
 			const item=selectedSymbol;
 			if(!liveSymbols[item.symbol])return;
+			clearTimeout(liveSyncTimer);
+			liveSyncTimer=null;
 			liveSyncRunning=true;
+			let succeeded=false;
 			try {
 				const candles=await fetchTwelveDataCandles(item,liveCandlesBySymbol[item.symbol]?.length?10:500);
 				if(!candles.length)throw new Error('No candle data was returned');
@@ -719,6 +724,7 @@
 				if(selectedSymbol.symbol===item.symbol){
 					processSelectedMarketUpdate(item,chronological);
 				}
+				succeeded=true;
 			} catch(error) {
 				console.error(`Unable to synchronize ${item.symbol}.`,error);
 			} finally {
@@ -726,7 +732,15 @@
 			}
 			updateQuoteRows();
 			syncTradingViews();
-			if(selectedSymbol.symbol!==item.symbol&&liveSymbols[selectedSymbol.symbol])syncLiveMarkets();
+			if(selectedSymbol.symbol!==item.symbol&&liveSymbols[selectedSymbol.symbol]){
+				syncLiveMarkets();
+				return;
+			}
+			if(succeeded)liveRetryDelay=liveRefreshMs;
+			else liveRetryDelay=Math.min(Math.max(liveRetryDelay*2,liveRefreshMs),maxLiveRetryMs);
+			if(document.visibilityState==='visible'&&liveSymbols[selectedSymbol.symbol]){
+				liveSyncTimer=setTimeout(syncLiveMarkets,liveRetryDelay);
+			}
 		}
 		function simulateTick() {
 			simulationTick++;
@@ -844,8 +858,11 @@
 		new ResizeObserver(drawChart).observe(document.querySelector('.chart-wrap'));
 		syncTradingViews();closeInactiveBotPositions(selectedSymbol.symbol);renderQuotes();updateSymbol();
 		syncLiveMarkets();
-		setInterval(syncLiveMarkets,100);
-		setInterval(simulateTick,100);
+		document.addEventListener('visibilitychange',()=>{
+			if(document.visibilityState==='visible')syncLiveMarkets();
+			else {clearTimeout(liveSyncTimer);liveSyncTimer=null;}
+		});
+		setInterval(simulateTick,250);
 	</script>
 </body>
 </html>
